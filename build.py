@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the importable Complete ZIP and, optionally, the exact standalone modules."""
+"""Build licensed Complete and optional standalone packages from shared runtime sources."""
 from pathlib import Path
 import json, zipfile, argparse, hashlib
 ROOT=Path(__file__).resolve().parent
@@ -20,11 +20,15 @@ def archive(path,entries):
             info.external_attr=0o644<<16;z.writestr(info,data,compresslevel=9)
     with zipfile.ZipFile(path) as z: assert z.testzip() is None
     print(path.name,hashlib.sha256(path.read_bytes()).hexdigest())
-archive(dist/"ClassicPlus_Complete_Edition_v1.0.0-beta.1.zip",
-        {k:(ROOT/k).read_bytes() for k in ("main.lua","manifest.json","options.lua","README.md","CHANGELOG.md","NOTICE.md")})
+v=json.loads(read("manifest.json"))["version"]
+entries={k:(ROOT/k).read_bytes() for k in ("main.lua","manifest.json","options.lua","README.md","CHANGELOG.md","NOTICE.md","LICENSE","LICENSES/GPL-3.0-only-legacy.txt")}
+archive(dist/f"ClassicPlus_Complete_Edition_v{v}-license.1.zip",entries)
 if a.standalones:
     for key in ("exploration","items","battle"):
         base=ROOT/"modules"/key
         m=json.loads((base/"manifest.json").read_text())
-        archive(dist/f"ClassicPlus_{key.title()}_Edition_v{m['version']}.zip",
-                {k:(base/k).read_bytes() for k in ("main.lua","manifest.json")})
+        entries={k:(base/k).read_bytes() for k in ("main.lua","manifest.json","README.md","CHANGELOG.md","INSTALLATION.md","NOTICE.md")}
+        entries["LICENSE"]=(ROOT/"LICENSE").read_bytes()
+        if key=="exploration":
+            entries["LICENSES/GPL-3.0-only-legacy.txt"]=(ROOT/"LICENSES/GPL-3.0-only-legacy.txt").read_bytes()
+        archive(dist/f"ClassicPlus_{key.title()}_Edition_v{m['version']}.zip",entries)

@@ -1,12 +1,14 @@
 # Classic Plus — Complete Edition
 **Beta 1 · 1.0.0-beta.1 · Public testing preview**
 
+License/documentation packaging revision 1 (identical runtime).
+
 Three Classic Plus editions in one importable mod for Gen1recomp (API 3),
 American Red/Blue/Yellow. Integration targets Gen1recomp v0.4.17; actual
 Android gameplay is pending, so please back up your save before testing.
 
 ## Download and install
-1. Download the ZIP from [dist](dist/ClassicPlus_Complete_Edition_v1.0.0-beta.1.zip).
+1. Download the ZIP from [dist](dist/ClassicPlus_Complete_Edition_v1.0.0-beta.1-license.1.zip).
 2. Back up your save. Disable the separate Classic Plus Exploration, Items,
    Battle and any obsolete CP01/CP02 builds. Do not load those alongside Complete.
 3. Import the ZIP through Gen1recomp's mod manager without unpacking it.
@@ -70,3 +72,7 @@ ativos, passos, comportamento esperado/observado e print, se possível.
 Não envie ROMs ou dados privados. O mod é independente e não inclui ROMs.
 
 **Automated check:** 23,957 synthetic assertions passed. See [test results](docs/TEST_RESULTS.txt). This count is not a substitute for Android playtesting.
+
+## License / Licença
+
+[Classic Plus Personal Use and Distribution License v1.0](LICENSE). New packages include the license and notice. The original Beta 1 ZIP and tag remain unchanged. Prior GPL-3.0-only grants on Exploration v1.0.2 are preserved; see [historical license](LICENSES/GPL-3.0-only-legacy.txt). Third-party terms remain unaffected. Source available for non-commercial personal use, not OSI open source.
