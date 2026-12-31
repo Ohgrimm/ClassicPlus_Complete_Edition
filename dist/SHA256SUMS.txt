@@ -1,0 +1,1 @@
+db3ff61e1b5bc1964172360318a96d9304de84a3f8a905b6c19dbb7369bb8a75  dist/ClassicPlus_Complete_Edition_v1.0.0-beta.1.zip

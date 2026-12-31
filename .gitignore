@@ -1,0 +1,6 @@
+/main.lua
+__pycache__/
+*.pyc
+/dist/ClassicPlus_Exploration_*
+/dist/ClassicPlus_Items_*
+/dist/ClassicPlus_Battle_*

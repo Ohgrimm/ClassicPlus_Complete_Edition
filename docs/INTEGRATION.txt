@@ -1,0 +1,79 @@
+Historical cross-edition integration notes, included for reference.
+
+CLASSIC PLUS — COMPATIBILITY PREVIEW | 29/12/2026
+Exploration R26 + Items Alpha 2 + Battle Alpha 3
+
+INSTALAÇÃO
+- Backup do save e dos ZIPs anteriores. Substituir R25, Items Alpha 1
+  e Battle Alpha 2 pelas respectivas versões novas (IDs preservados).
+- Desativar CP01/CP02 antigos se estiver usando a Items Edition.
+- Não é obrigatório instalar todas as edições. Cada ZIP continua sendo
+  um mod independente. Não emparelhar Items Alpha 2 com Exploration R25
+  com ENCOUNTER SEARCH ligado.
+- DexNav permanece sujeito ao desbloqueio existente da R25. Seu menu:
+  DEXNAV > MOD SETTINGS > EXPLORATION EDITION / ITEMS EDITION /
+  BATTLE EDITION. Items e Battle aparecem quando as novas versões
+  registram seus provedores na mesma instância do jogo.
+- UP/DOWN navega; A abre; LEFT/RIGHT ou A altera; B retorna.
+- Exploration conserva a estrutura de configurações existente.
+- Items: interruptores independentes de efeitos da Bag em encontros,
+  auto-reuso de Repel, captura com Poké Doll, bloqueio de fuga por
+  Escape Rope, prêmio de treinador com Coin Case e DVs de encontros
+  por Bottle Cap. Os preços, estoque e efeitos diretos não são
+  reconfigurados no DexNav; continuam carregados no início.
+- Battle: Classic, Balanced, Competitive, Custom; sete opções custom
+  condicionais e Diagnostics. Regras de combate Alpha 2 preservadas.
+- Itens/Battle: usa o setter nativo de mod.options se disponível; caso
+  contrário guarda a alteração no save do próprio mod, sem mudar
+  a opção nativa global. Se a opção nativa mudar, ela tem precedência.
+
+ENCOUNTER SEARCH
+- Com Items Alpha 2 ativa, Exploration R26 é o único árbitro da
+  rolagem de encontros e pesca. Exploration aplica a afinidade da Party
+  da R25; Items fornece somente os efeitos passivos da Bag (3 slots).
+- ENCOUNTER SEARCH OFF desliga a afinidade da Party; o submenu Items
+  controla os efeitos da Bag separadamente. Sem Items, Exploration
+  retém as pedras e a Party da R25. Items sozinha retém o modelo
+  de afinidade experimental próprio Alpha 1.
+- Rare Candy troca pesos nativos de espécies, pedras privilegiam
+  compatibilidade evolutiva, Repels/Poké Flute atuam sobre capturados.
+  Mantida distribuição de nível nativa por espécie. O bônus de líderes
+  repetidos é aplicado antes dos efeitos da Bag.
+- A probabilidade condicional aparece BASE > EFETIVA; pool bloqueado
+  mostra 0.0% e BLOCKED; espécies zeradas continuam no Radar.
+- Remove a segunda modificação de encounter.table para evitar
+  aplicação acumulada na rolagem. Mantém a chance nativa de gerar
+  um encontro/mordida, salvo bloqueio total por efeitos passivos.
+
+VALIDAÇÃO E LIMITES
+- Lua parse OK nas três versões.
+- 112 verificações sintéticas: ordem de hooks reversível, modelos
+  isolados e conjuntos, toggles, troca de regras, 0%, integração de
+  pesca e agregação do Radar. 22 verificações simuladas de navegação,
+  seleção, visibilidade e retorno de submenus.
+- Suite anterior Battle: 215 verificações sintéticas passaram.
+- Nenhum teste direto no Gen1recomp Android. A comunicação entre
+  módulos por campo transiente da instância compartilhada do jogo,
+  a persistência real e os contratos de hooks precisam ser validados
+  no aparelho. Outros mods que alterem encontros não foram testados.
+- Valores de Bottle Cap e demais pendências Alpha 1 permanecem.
+- Marcador de rematch disponível não foi alterado neste pacote.
+- Sem ROMs, saves ou recursos de jogo incorporados.
+
+ALPHA 2 FIX 1 (30/12/2026): Market replacement restored. All integration code, settings keys and bridge remain unchanged.
+
+Alpha 2 Fix 2 (30/12): Hiker collision corrected; explicitly setPassable(false).
+Gift was confirmed in Android by the original tester. No changes to stocks, prices, gifts,
+passive effects, save flags, or DexNav bridge. Compatible combination:
+Exploration R31 + Items Alpha 2 Fix 2 + Battle Alpha 3 Fix 2.
+
+FIX 3: compatible with Exploration R38 and Battle Alpha 4. Coin Case
+payout passive includes the virtual Game Corner reward; original prices/
+market overrides and item effects retained.
+
+
+FIX 4: Exploration R38 / Battle Alpha 4 remain unchanged. Items owns the
+Rocket NPC, $100,000 price and per-save purchase ledger. Battle supplies
+verified League wins; standalone Items records a separate entitlement only
+when Battle is absent. No duplicated same-win credit. COIN CASE PAYOUT
+now applies the approved 10x virtual Game Corner reward, capped natively.

@@ -1,0 +1,11 @@
+{
+  "id": "classic_plus_complete",
+  "name": "Classic Plus - Complete Edition (Beta 1)",
+  "version": "1.0.0-beta.1",
+  "api": 3,
+  "entry": "main.lua",
+  "options_schema": "options.lua",
+  "games": ["red", "blue", "yellow"],
+  "priority": 50,
+  "conflicts": ["classic_plus_cp03", "classic_plus_items_edition", "classic_plus_battle"]
+}
