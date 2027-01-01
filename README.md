@@ -1,4 +1,16 @@
 # Classic Plus — Complete Edition
+
+**Nightly / experimental prerelease — v1.0.0-beta.15-fix.2**
+
+[Download Android mod ZIP](dist/ClassicPlus_Complete_Edition_v1.0.0-beta.15-fix.2.zip) · [Nightly notes](NIGHTLY.md)
+
+Android validation pending; 28 adapted synthetic test suites passed on combined project. Backup save. Install Complete OR individual modules, never both. No base ROM included. The root main.lua is the exact assembled entrypoint contained in ZIP; the older modular builder is a historical baseline.
+
+---
+
+## Prior documentation (historical)
+
+# Classic Plus — Complete Edition
 **Beta 1 · 1.0.0-beta.1 · Public testing preview**
 
 License/documentation packaging revision 1 (identical runtime).
