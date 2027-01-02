@@ -1,1 +1,2 @@
 6bc4dbce150e94283617be9bb4073c18f833cf2488ab3e331aed0c09bb7f68fc  ClassicPlus_Complete_Edition_v1.0.0-beta.15-fix.9.zip
+ad39acffed9050f73d4ee044f57f38ccb48f54055d9536172085ba231b140933  ClassicPlus_Complete_Edition_v1.0.0-beta.15-fix.10.zip
