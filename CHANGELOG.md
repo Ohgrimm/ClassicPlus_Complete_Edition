@@ -1,3 +1,8 @@
+# 1.0.0-beta.15-fix.11.1
+
+- Complete Fix 11.1 incorporates the Fix 11 field/controller and habitat features. Custom item IDs are registered before optional Items setup; disabling Items or selecting Original retains inert Link Cord/Bottle Cap/Gold Bottle Cap IDs without creating quantities. Active profiles retain normal item effects and Celadon stock. Standalone Exploration help synchronized; Items 11.1 source matches the integrated module.
+- 1229 passing synthetic assertions. Android validation pending.
+
 # Fix 11 — field moves, fishing, controller and radar
 
 - FIELD MOVES replaces FIELD HMs, retaining saved registrations. Acquired (Bag/PC), learned or available HMs appear; unavailable moves are gray and cannot execute. DIG/TELEPORT retain their selected modes; FLY, CUT, SURF, STRENGTH and FLASH respect native requirements.

@@ -11,6 +11,25 @@ return {
 
 end
 local function ItemsFactory()
+-- Preserve CP item IDs before the game validates a loaded save. This is
+-- intentionally independent of gameplay modules and never creates quantities.
+local function cpReserveCustomItems(raw)
+ local c=raw and raw.content;local items=c and c.items;local effects=c and c.item_effects
+ if not (items and effects and type(items.get)=="function" and type(items.register)=="function" and type(effects.register)=="function") then return end
+ local missing={}
+ for _,r in ipairs({{"LINK_CORD","LINK CORD"},{"BOTTLE_CAP","BOTTLE CAP"},{"GOLD_BOTTLE_CAP","GOLD B.CAP"}}) do
+  if not items:get(r[1]) then missing[#missing+1]=r end
+ end
+ if #missing==0 then return end
+ local effect="CP_ORIGINAL_RESERVED"
+ if not (type(effects.get)=="function" and effects:get(effect)) then
+  effects:register(effect,{field=true,battle=false,needsTarget=false,use=function()return "failed",{"CP item: enable Items and select an active CP profile to use."}end})
+ end
+ for _,r in ipairs(missing) do
+  items:register(r[1],{id=r[1],name=r[2],price=0,effect=effect,needsTarget=false,tossable=false})
+ end
+end
+
 -- Profile switch is launcher/restart-only. Preference namespaces are separate;
 -- reward flags, native items, records, league counters and other progression are shared.
 local function cpProfileAttach(raw,edition,defaults,preferenceKeys)
@@ -56,14 +75,7 @@ local function cpProfileAttach(raw,edition,defaults,preferenceKeys)
   -- Original suppresses the module entirely. Keep custom IDs available as inert
   -- placeholders so a preexisting campaign can retain them.
   opts:define({})
-  if edition=="items" and raw.content and raw.content.items and raw.content.item_effects then
-   local registry=raw.content.items
-   local effect="CP_ORIGINAL_RESERVED"
-   raw.content.item_effects:register(effect,{field=true,battle=false,needsTarget=false,use=function()return "failed",{"CP item: switch profile to use."}end})
-   for _,r in ipairs({{"LINK_CORD","LINK CORD"},{"BOTTLE_CAP","BOTTLE CAP"},{"GOLD_BOTTLE_CAP","GOLD B.CAP"}}) do
-    if not registry:get(r[1]) then registry:register(r[1],{id=r[1],name=r[2],price=0,effect=effect,needsTarget=false,tossable=false}) end
-   end
-  end
+  if edition=="items" then cpReserveCustomItems(raw) end
   -- Explicit, irreversible conversion via launcher, only when requested.
   if edition=="items" then
    opts:define({{key="original_convert",label="CONVERT CP ITEMS (PERMANENT)",type="choice",default="off",choices={{"KEEP","off"},{"CONVERT","on"}}}})
@@ -1717,6 +1729,14 @@ return function(mod)
   CELADON.CeladonMart4F.TEXT_CELADONMART4F_CLERK={"FIRE_STONE","WATER_STONE","THUNDER_STONE","LEAF_STONE","LINK_CORD"}
   CELADON.CeladonMart5F.TEXT_CELADONMART5F_CLERK2={"HP_UP","PROTEIN","IRON","CARBOS","CALCIUM","PP_UP"}
  end
+ local function addItem(id,name,price,effect,fn)
+  mod.content.item_effects:register(effect,{field=true,battle=false,needsTarget=true,use=fn})
+  if mod.content.items:get(id) then mod.content.items:patch(id,{name=name,price=price,effect=effect,needsTarget=true,tossable=true,keyItem=false})
+  else mod.content.items:register(id,{id=id,name=name,price=price,effect=effect,needsTarget=true,tossable=true}) end
+ end
+ addItem("LINK_CORD","LINK CORD",cpViola and 3500 or 2500,"CP_ITEMS_LINK",linkEffect)
+ addItem("BOTTLE_CAP","BOTTLE CAP",PRICE_CAP,"CP_ITEMS_CAP",function(ctx) return maxDVs(ctx,false) end)
+ addItem("GOLD_BOTTLE_CAP","GOLD B.CAP",PRICE_GOLD,"CP_ITEMS_GOLD",function(ctx) return maxDVs(ctx,true) end)
  local game, lastRepel, pending, lastWild, lastFishing
  local rewardsOn=true
  local installed=setmetatable({},{__mode="k"})
@@ -2040,14 +2060,6 @@ return function(mod)
  for id,def in mod.content.items:each() do if id:match("^HM_") or (def.machine and def.machine.kind=="HM") then patch(id,{price=0,tossable=false}) end end
  patch("ESCAPE_ROPE",{price=0,tossable=false})
  patch("POKE_DOLL",{tossable=false})
- local function addItem(id,name,price,effect,fn)
-  mod.content.item_effects:register(effect,{field=true,battle=false,needsTarget=true,use=fn})
-  if mod.content.items:get(id) then patch(id,{price=price,effect=effect,needsTarget=true})
-  else mod.content.items:register(id,{id=id,name=name,price=price,effect=effect,needsTarget=true,tossable=true}) end
- end
- addItem("LINK_CORD","LINK CORD",cpViola and 3500 or 2500,"CP_ITEMS_LINK",linkEffect)
- addItem("BOTTLE_CAP","BOTTLE CAP",PRICE_CAP,"CP_ITEMS_CAP",function(ctx) return maxDVs(ctx,false) end)
- addItem("GOLD_BOTTLE_CAP","GOLD B.CAP",PRICE_GOLD,"CP_ITEMS_GOLD",function(ctx) return maxDVs(ctx,true) end)
  -- CP02 FIX 1: text_pointers is a deep/array-appending registry.
  -- patch() concatenates the vanilla/custom mart arrays. Instead, override()
  -- replaces the complete map record once, with non-mart bindings preserved.
@@ -11006,7 +11018,7 @@ local function cpPlayerProfile(mod)
   if reg and type(reg.register)=="function" then
     for k,id in pairs(ownSprites) do
       pcall(function()
-        if not reg:get(id) then reg:register(id,{image="mods/classic_plus_complete/avatar/"..k..".png",frames=6,walker=true,frameWidth=16,frameHeight=16}) end
+        if not reg:get(id) then reg:register(id,{image="mods/classic_plus_cp03/avatar/"..k..".png",frames=6,walker=true,frameWidth=16,frameHeight=16}) end
       end)
     end
   end
@@ -14058,10 +14070,29 @@ end
 
 end
 -- Modular coordinator. build.py inserts the original module factories and master schema.
+-- Preserve CP item IDs before the game validates a loaded save. This is
+-- intentionally independent of gameplay modules and never creates quantities.
+local function cpReserveCustomItems(raw)
+ local c=raw and raw.content;local items=c and c.items;local effects=c and c.item_effects
+ if not (items and effects and type(items.get)=="function" and type(items.register)=="function" and type(effects.register)=="function") then return end
+ local missing={}
+ for _,r in ipairs({{"LINK_CORD","LINK CORD"},{"BOTTLE_CAP","BOTTLE CAP"},{"GOLD_BOTTLE_CAP","GOLD B.CAP"}}) do
+  if not items:get(r[1]) then missing[#missing+1]=r end
+ end
+ if #missing==0 then return end
+ local effect="CP_ORIGINAL_RESERVED"
+ if not (type(effects.get)=="function" and effects:get(effect)) then
+  effects:register(effect,{field=true,battle=false,needsTarget=false,use=function()return "failed",{"CP item: enable Items and select an active CP profile to use."}end})
+ end
+ for _,r in ipairs(missing) do
+  items:register(r[1],{id=r[1],name=r[2],price=0,effect=effect,needsTarget=false,tossable=false})
+ end
+end
+
 return function(mod)
   local modules={
-    {key="items",id="classic_plus_items_edition",version="0.2.0-alpha.7-fix.11-integrated",factory=ItemsFactory},
-    {key="exploration",id="classic_plus_cp03",version="1.1.0-alpha.10-preview-fix.2-r42-fix.11",factory=ExplorationFactory},
+    {key="items",id="classic_plus_items_edition",version="0.2.0-alpha.7-fix.11.1",factory=ItemsFactory},
+    {key="exploration",id="classic_plus_cp03",version="1.1.0-alpha.10-preview-fix.2-r42-fix.11.1",factory=ExplorationFactory},
     {key="battle",id="classic_plus_battle",version="0.1.0-alpha.13-fix.7-preview.1",factory=BattleFactory},
   }
   local master=MasterSchema()
@@ -14098,6 +14129,8 @@ return function(mod)
     local v=mod.options:get("complete_"..m.key)
     enabled[m.key]=(v~=false and v~="off")
   end
+  -- Keep known item IDs registered without activating gameplay when Items is disabled.
+  if not enabled.items then cpReserveCustomItems(mod) end
   -- Copy a campaign's existing standalone modData once, without deleting it,
   -- overwriting Complete settings or sharing mutable tables.
   local function migrate(save)
@@ -14166,7 +14199,7 @@ return function(mod)
   for _,m in ipairs(modules) do
     if enabled[m.key] then mod.exports.modules[m.key]=proxies[m.key].exports end
   end
-  mod.exports.status=function()return {version="1.0.0-beta.15-fix.11",enabled=copy(enabled),restartRequired=true} end
+  mod.exports.status=function()return {version="1.0.0-beta.15-fix.11.1",enabled=copy(enabled),restartRequired=true} end
   if enabled.battle then
     local b=proxies.battle.exports
     for _,k in ipairs({"leagueWins","rematchAvailable","rematchMarkerAvailable","rematchCooldownRemaining","specialRematchStatus","postgameEligible"}) do
