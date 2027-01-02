@@ -4634,6 +4634,8 @@ local function navigation(mod)
       e.default=90;defaults[e.key]=90
     elseif k=="local_arc_thickness" then e.default=60;defaults[e.key]=60 end
   end
+  schema[#schema+1]={key="new_player_style",label="NEW GAME AVATAR",type="choice",default="male",choices={{"MALE","male"},{"FEMALE","female"}}}
+  schema[#schema+1]={key="new_player_name",label="NEW GAME NAME SUGGESTION",type="choice",default="keep",choices={{"NATIVE","keep"},{"OHGRIMM","OHGRIMM"},{"ARTHUR","ARTHUR"},{"RED","RED"},{"VIOLA","VIOLA"},{"GREEN","GREEN"},{"LUNA","LUNA"},{"IRIS","IRIS"}}}
   mod.options:define(schema)
   local profileKeys={}
   for _,entry in ipairs(schema) do
@@ -6231,11 +6233,12 @@ local function navigation(mod)
     local good=pcall(function() nativePaletteShader:send("shades",c[1],c[2],c[3],c[4]) end)
     return good and nativePaletteShader or nil
   end
-  local playerArt,playerData
+  local playerArt,playerData,playerWalk
   local function playerMarker(game)
-    if townMapViewer and townMapViewer.game==game and townMapViewer.playerSheet then return townMapViewer.playerSheet,townMapViewer.playerQuad end
-    if playerData==game.data then return playerArt and playerArt.img,playerArt and playerArt.quad end
-    playerData=game.data;playerArt=nil
+    local walk=game.data and game.data.field and game.data.field.playerSprites and game.data.field.playerSprites.walk
+    if townMapViewer and townMapViewer.game==game and townMapViewer.playerSheet and (walk=="SPRITE_RED" or walk==nil) then return townMapViewer.playerSheet,townMapViewer.playerQuad end
+    if playerData==game.data and playerWalk==walk then return playerArt and playerArt.img,playerArt and playerArt.quad end
+    playerData=game.data;playerWalk=walk;playerArt=nil
     local ok,img,quad=pcall(function()
       local fx=require("src.render.PaletteFX");local sr=require("src.render.SpriteRenderer")
       local f=game.data.field or {};local sp=f.playerSprites or {};local sprites=game.data.sprites or {}
@@ -7407,7 +7410,7 @@ local function navigation(mod)
     end
     return next(game,battle,id,target,...)
   end)
-  return function(game,k) loadPreference(game); return value(k) end, openSettings, function(game,k,v) loadPreference(game); put(k,v); persist() end
+  return function(game,k) loadPreference(game); return value(k) end, openSettings, function(game,k,v) loadPreference(game); put(k,v); persist() end, function() return advancedUnlocked end
 end
 
 -- R21: conditional encounter weights. The native roll always decides whether
@@ -10016,6 +10019,201 @@ local R37=(function()
   return M
 end)()
 
+-- CP original player profile selector. Uses only compatible sprites already
+-- supplied by the host or an authorized installed player pack. No copied art.
+local function cpPlayerProfile(mod)
+  local api={}
+  local key="cpPlayerProfileV1"
+  local game
+  local slots={"walk","bike","surf"}
+  local originals=setmetatable({},{__mode="k"})
+  local chosen=setmetatable({},{__mode="k"})
+  local ownSprites={walk="CP_VIOLA_WALK",bike="CP_VIOLA_BIKE",surf="CP_VIOLA_SURF"}
+  local reg=mod.content and mod.content.sprites
+  if reg and type(reg.register)=="function" then
+    for k,id in pairs(ownSprites) do
+      pcall(function()
+        if not reg:get(id) then reg:register(id,{image="mods/classic_plus_complete/avatar/"..k..".png",frames=6,walker=true,frameWidth=16,frameHeight=16}) end
+      end)
+    end
+  end
+  local function read()
+    local ok,v=pcall(function()return mod.save:get(key,{})end)
+    if not ok or type(v)~="table" then v={} end
+    return {style=v.style=="female" and "female" or "male",name=type(v.name)=="string" and v.name or "keep"}
+  end
+  local function write(v)
+    local ok,r=pcall(function()return mod.save:set(key,v)end);return ok and r~=false
+  end
+  local male={{"KEEP NAME","keep"},{"OHGRIMM","OHGRIMM"},{"ARTHUR","ARTHUR"},{"RED","RED"}}
+  local female={{"KEEP NAME","keep"},{"VIOLA","VIOLA"},{"GREEN","GREEN"},{"LUNA","LUNA"},{"IRIS","IRIS"}}
+  local function femaleSet(data)
+    local field=data and data.field;local sp=field and field.playerSprites;local sprites=data and data.sprites
+    if type(sp)~="table" or type(sprites)~="table" then return end
+    local provided=field.femalePlayerSprites or sp.female
+    local out={}
+    local candidates={walk={"SPRITE_PLAYER_FEMALE","SPRITE_FEMALE_PLAYER","SPRITE_PLAYER_FEMALE_WALK"},
+      bike={"SPRITE_PLAYER_FEMALE_BIKE","SPRITE_FEMALE_PLAYER_BIKE"},surf={"SPRITE_PLAYER_FEMALE_SURF","SPRITE_FEMALE_PLAYER_SURF"}}
+    for _,k in ipairs(slots) do
+      local explicit=type(provided)=="table" and provided[k] or nil
+      if sprites[ownSprites[k]] then out[k]=ownSprites[k]
+      elseif type(explicit)=="string" and sprites[explicit] then out[k]=explicit
+      else for _,id in ipairs(candidates[k]) do if sprites[id] then out[k]=id;break end end end
+    end
+    -- Do not substitute an NPC sprite for a missing protagonist asset. The
+    -- native player may require additional frames, especially bike and surf.
+    return out
+  end
+  function api.attach(g)
+    if not g or not g.save or not g.data then return end
+    game=g
+    local data=g.data;local sp=data.field and data.field.playerSprites
+    if type(sp)~="table" then return end
+    local orig=originals[data]
+    if not orig then orig={};for _,k in ipairs(slots) do orig[k]=sp[k] end;originals[data]=orig end
+    local v=read();local set=v.style=="female" and femaleSet(data) or nil
+    local prior=chosen[data]
+    if prior and prior.style==v.style then return end
+    local applied={}
+    for _,k in ipairs(slots) do
+      -- Restore only values this module owned; respect a competing external pack.
+      if not prior or sp[k]==prior.applied[k] then
+        if set and set[k] then sp[k]=set[k]
+        elseif prior and prior.applied[k]~=nil then sp[k]=orig[k] end
+      end
+      applied[k]=sp[k]
+    end
+    chosen[data]={style=v.style,applied=applied,matched=set or {}}
+  end
+  function api.reset()
+    if game and game.data then
+      local data=game.data;local sp=data.field and data.field.playerSprites;local prior=chosen[data];local orig=originals[data]
+      if sp and prior and orig then for _,k in ipairs(slots) do if sp[k]==prior.applied[k] then sp[k]=orig[k] end end end
+      chosen[data]=nil
+    end
+    game=nil
+  end
+  function api.seed()
+    local ok,v=pcall(function()return mod.save:get(key,nil)end)
+    if ok and v~=nil then return false end
+    if not mod.options or not mod.options.get then return false end
+    local good,style,name=pcall(function()return mod.options:get("new_player_style"),mod.options:get("new_player_name")end)
+    if not good then return false end
+    style=style=="female" and "female" or "male"
+    local suggestion="keep"
+    for _,c in ipairs(style=="female" and female or male) do if c[2]==name then suggestion=name end end
+    if style=="male" and suggestion=="keep" then return true end
+    return write({style=style,name=suggestion})
+  end
+  function api.rows()
+    local v=read()
+    return {
+      {key="style",label="PLAYER AVATAR",choices={{"MALE","male"},{"FEMALE","female"}},help="Select a female or male player profile. Experimental original female walking, bike and surf art. Falls back to compatible installed player sprites when available."},
+      {key="name",label="SUGGESTED NAME",choices=v.style=="female" and female or male,help="Choose a suggestion. Existing name is preserved until you explicitly apply it. Custom native names remain available."},
+      {key="apply",label="APPLY NAME",action=true,help="Press A, then confirm the selected name. This is the only action that changes the native player name."},
+      {key="art",label="PLAYER ART",help="FULL: walk/bike/surf available; PARTIAL: some poses unavailable; NEED PACK: no compatible female asset found. No original assets are overwritten."}
+    }
+  end
+  function api.get(k)
+    local v=read()
+    if k=="style" or k=="name" then return v[k] end
+    if k=="apply" then return v.name=="keep" and "KEEP" or "CONFIRM" end
+    if k=="art" then
+      if v.style=="male" then return "NATIVE" end
+      local set=game and femaleSet(game.data)
+      if not set or not set.walk then return "NEED PACK" end
+      return set.bike and set.surf and "FULL" or "PARTIAL"
+    end
+  end
+  function api.set(k,v)
+    local s=read();local valid=false
+    for _,r in ipairs(api.rows()) do if r.key==k then for _,c in ipairs(r.choices or {}) do if c[2]==v then valid=true end end end end
+    if not valid then return false end
+    if k=="style" then s.style=v;s.name="keep" elseif k=="name" then s.name=v else return false end
+    if not write(s) then return false end
+    if game and game.data then
+      api.attach(game)
+    end
+    return true
+  end
+  function api.apply()
+    local s=read()
+    if s.name=="keep" or #s.name>7 or not s.name:match("^[A-Z]+$") then return false end
+    if not game or not game.save or type(game.save.player)~="table" then return false end
+    game.save.player.name=s.name
+    return true
+  end
+  return api
+end
+
+-- Optional native New Game preparation. No direct reset or save-file writes.
+local function cpNGPlus(mod)
+  local api={}
+  local g,advanced,armed,applied=nil,false,nil,nil
+  local cfg={money=false,coins=false,settings=true,profile=true}
+  local function clone(v,depth)
+    depth=depth or 0;if depth>16 then return nil end
+    if type(v)=="table" then local copy={};for k,x in pairs(v) do if type(k)=="string" or type(k)=="number" then copy[k]=clone(x,depth+1) end end;return copy end
+    if type(v)=="boolean" or type(v)=="string" or type(v)=="number" then return v end
+  end
+  local function won()
+    local s=g and g.save
+    return s and ((s.flags and s.flags.EVENT_BEAT_CHAMPION_RIVAL==true) or (type(s.hallOfFame)=="table" and #s.hallOfFame>0))
+  end
+  local ready=false
+  function api.attach(game,unlocked)g=game;advanced=unlocked==true end
+  function api.available()return ready and g and g.save and (advanced or won()) and not g.save.safari end
+  local labels={{"money","KEEP MONEY"},{"coins","KEEP COINS"},{"settings","KEEP MAP SETTINGS"},{"profile","KEEP PLAYER PROFILE"}}
+  function api.rows()
+    local r={{key="mode",label="NG+ ACCESS",help="Standard: after the League. Developer: unlock advanced settings to prepare NG+ at any point."}}
+    for _,p in ipairs(labels) do r[#r+1]={key=p[1],label=p[2],choices={{"OFF","off"},{"ON","on"}},help="Select values to seed the next native New Game. No Pokemon, badges, event flags, story items or Nuzlocke history are copied."} end
+    r[#r+1]={key="arm",label=armed and "CANCEL PREPARATION" or "PREPARE NEW GAME",action=true,help="Back up the current native save externally first. Confirm preparation, return to title, and choose native NEW GAME without closing the app. Does not start or write a save."}
+    return r
+  end
+  function api.get(k)
+    if k=="mode" then return won() and "STANDARD" or (advanced and "DEVELOPER" or "LOCKED") end
+    if k=="arm" then return armed and "ARMED" or "READY" end
+    return cfg[k] and "on" or "off"
+  end
+  function api.set(k,v)
+    if not api.available() or armed or cfg[k]==nil or (v~="on" and v~="off") then return false end
+    cfg[k]=v=="on";return true
+  end
+  function api.arm(backupConfirmed)
+    if armed then armed=nil;return true end
+    if not backupConfirmed or not api.available() then return false end
+    local s=g.save;local a={prefs={}}
+    if cfg.money and type(s.money)=="number" then a.money=math.max(0,math.min(999999,math.floor(s.money))) end
+    if cfg.coins and type(s.coins)=="number" then a.coins=math.max(0,math.min(9999,math.floor(s.coins))) end
+    local function pref(k)
+      local ok,v=pcall(function()return mod.save:get(k,nil)end)
+      if ok then a.prefs[k]=clone(v) end
+    end
+    if cfg.settings then for _,k in ipairs({"navigationSettings","mapMode","minimap","cpAreaBannerV1"}) do pref(k) end end
+    if cfg.profile then pref("cpPlayerProfileV1") end
+    armed=a;return true
+  end
+  local function onNew(next,save)
+    local fresh=next(save)
+    if armed and type(fresh)=="table" then
+      local a=armed;armed=nil;applied=a.prefs
+      if a.money~=nil and type(fresh.money)=="number" then fresh.money=a.money end
+      if a.coins~=nil and type(fresh.coins)=="number" then fresh.coins=a.coins end
+    end
+    return fresh
+  end
+  local function created()
+    local p=applied;applied=nil
+    if p then for k,v in pairs(p) do pcall(function()mod.save:set(k,v)end) end end
+  end
+  if mod.hooks and mod.hooks.wrap and mod.events and mod.events.on then
+    local yes=true
+    if type(mod.supports)=="function" then local ok,v=pcall(function()return mod:supports("hooks","save.new_game")end);if ok and v==false then yes=false end end
+    if yes then ready=pcall(function()mod.hooks:wrap("save.new_game",onNew);mod.events:on("save.created",created)end) end
+  end
+  return api
+end
+
 return function(mod)
  local raw=mod;local selected
  mod,selected=cpProfileAttach(raw,"exploration",{
@@ -10032,7 +10230,7 @@ return function(mod)
   menuTheme.band={.20,.14,.33};menuTheme.border={.15,.10,.22}
   menuTheme.body={.96,.94,.99};menuTheme.ink={.22,.15,.33};menuTheme.selected={.84,.76,.94};menuTheme.secondary={.86,.82,.92}
  end
- local pref,settings,setPref=navigation(mod)
+ local pref,settings,setPref,advanced=navigation(mod)
  swapRodRewards21(mod)
  Search21.install(mod,pref)
  local portrait=radar(mod,pref,settings,setPref)
@@ -10193,16 +10391,26 @@ return function(mod)
    local name=d and (d.displayName or d.name) or areaBanner.map
    if type(name)~="string" then name=areaBanner.map end
    name=tostring(name):gsub("_"," "):upper()
+   local br=game.cpEditionBridgeV1 and game.cpEditionBridgeV1.battle
+   local n=br and br.nuzlocke and br.nuzlocke.status(game)
+   if n and n.mode~="off" then name=name.." | N: "..n.areaStatus end
    local f=g.getFont();local scale=math.min(H*.035/f:getHeight(),W*.72/math.max(1,f:getWidth(name)))
    local width=f:getWidth(name)*scale+H*.035;local height=f:getHeight()*scale+H*.018
    local x,y=(W-width)/2,H*.035
    g.push("all");g.setColor(.08,.11,.14,math.min(.9,areaBanner.remaining*2));g.rectangle("fill",x,y,width,height,H*.008)
    g.setColor(1,1,1,math.min(1,areaBanner.remaining*2));g.print(name,x+H*.0175,y+H*.009,0,scale,scale);g.pop()
  end)
+ local avatar=cpPlayerProfile(mod)
+ local ngplus=cpNGPlus(mod)
+ if mod.exports then mod.exports.playerProfile=avatar;mod.exports.ngplus=ngplus end
+ mod.events:on("save.loaded",function()avatar.reset()end)
+ mod.events:on("save.created",function()avatar.reset();avatar.seed()end)
+ mod.events:on("game.ready",function(ev)avatar.attach(ev and ev.game)end)
+ mod.hooks:wrap("input.step",function(next,game,dt)avatar.attach(game);ngplus.attach(game,advanced());return next(game,dt)end)
  local panel
  local function providers(game)
    local bridge=game.cpEditionBridgeV1 or {}
-   return {items=bridge.items,battle=bridge.battle}
+   return {items=bridge.items,battle=bridge.battle,nuzlocke=bridge.battle and bridge.battle.nuzlocke,avatar=avatar,ngplus=ngplus.available() and ngplus or nil}
  end
  -- A discoverable, short, bilingual manual. It remains visible before
  -- the secret settings unlock and each topic fits its own help panel.
@@ -10246,6 +10454,9 @@ return function(mod)
      local b=providers(game);local out={{label="EXPLORATION EDITION",key="exploration"}}
      if b.items then out[#out+1]={label="ITEMS EDITION",key="items"} end
      if b.battle then out[#out+1]={label="BATTLE EDITION",key="battle"} end
+     if b.nuzlocke then out[#out+1]={label="NUZLOCKE",key="nuzlocke"} end
+     out[#out+1]={label="PLAYER PROFILE",key="avatar"}
+     if b.ngplus then out[#out+1]={label="NEW GAME PLUS",key="ngplus"} end
      out[#out+1]={label=guide(game).title,key="controls"}
      out[#out+1]={label="ITEM CHECKLIST",key="checklist"}
      out[#out+1]={label="MAP LEGEND",key="legend"}
@@ -10278,11 +10489,19 @@ return function(mod)
      local i=game.input
      local entries,provider=choices(game,self)
      self.index=math.max(1,math.min(self.index,#entries))
+     if self.confirmNG then
+       if i:wasPressed("a") then ngplus.arm(true);self.confirmNG=nil
+       elseif i:wasPressed("b") or i:wasPressed("select") then self.confirmNG=nil end;return
+     end
+     if self.confirmName then
+       if i:wasPressed("a") then avatar.apply();self.confirmName=nil
+       elseif i:wasPressed("b") or i:wasPressed("select") then self.confirmName=nil end;return
+     end
      if self.help then
        if i:wasPressed("b") or i:wasPressed("a") or i:wasPressed("select") then self.help=nil end;return
      end
      if i:wasPressed("select") and entries[self.index] then
-       local row=entries[self.index];self.help={title=row.label,text=guideHelp(game,row) or cpHelp[row.key] or ("Change "..row.label..". LEFT / RIGHT selects a value; B returns.")};return
+       local row=entries[self.index];self.help={title=row.label,text=guideHelp(game,row) or row.help or cpHelp[row.key] or ("Change "..row.label..". LEFT / RIGHT selects a value; B returns.")};return
      end
      if i:wasPressed("b") then
        local parent=table.remove(self.parents)
@@ -10294,6 +10513,13 @@ return function(mod)
      if i:wasPressed("up") then self.index=(self.index-2)%#entries+1 end
      if i:wasPressed("down") then self.index=self.index%#entries+1 end
      if provider then
+       local row=entries[self.index]
+       if row and row.action then
+         if i:wasPressed("a") then
+           if self.page=="ngplus" then if ngplus.get("arm")=="ARMED" then ngplus.arm(false) else self.confirmNG=true end
+           elseif self.page=="avatar" and avatar.get("name")~="keep" then self.confirmName=true end
+         end;return
+       end
        if i:wasPressed("left") then stepChoice(provider,entries[self.index],-1)
        elseif i:wasPressed("right") or i:wasPressed("a") then stepChoice(provider,entries[self.index],1) end
        return
@@ -10322,9 +10548,19 @@ return function(mod)
    local g=love.graphics; g.push("all")
    local ok,err=pcall(function()
      local entries,provider=choices(game,panel)
-     local title=panel.page=="controls" and guide(game).title or ({root="DEXNAV",pc="PC",mods="MOD SETTINGS",items="ITEMS EDITION",battle="BATTLE EDITION"})[panel.page] or "MOD SETTINGS"
+     local title=panel.page=="controls" and guide(game).title or ({root="DEXNAV",pc="PC",mods="MOD SETTINGS",items="ITEMS EDITION",battle="BATTLE EDITION",nuzlocke="NUZLOCKE",avatar="PLAYER PROFILE",ngplus="NEW GAME PLUS"})[panel.page] or "MOD SETTINGS"
      local footer=provider and "LEFT/RIGHT/A: CHANGE  SELECT: HELP  B: BACK" or "A: OPEN  B: BACK  SELECT: INFO"
      local x,y,mw,mh,s=menuViewport(vp,pref(game,"menu_layout"),provider and 8 or 5);g.translate(x,y);g.scale(s,s)
+     if panel.confirmNG then
+       menuChrome(g,mw,mh,"BACKUP MADE?","A: I HAVE BACKUP   B: CANCEL",panelBorder(game,pref))
+       menuText(g,"PREPARES NEXT NATIVE NEW GAME",12,48,mw-24,16,menuTheme.ink)
+       menuText(g,"CURRENT SAVE MAY BE OVERWRITTEN",12,72,mw-24,16,menuTheme.ink)
+       menuText(g,"BACK UP OUTSIDE THE APP FIRST",12,96,mw-24,16,menuTheme.ink);return
+     end
+     if panel.confirmName then
+       menuChrome(g,mw,mh,"APPLY PLAYER NAME?","A: CONFIRM   B: CANCEL",panelBorder(game,pref))
+       menuText(g,avatar.get("name"),12,48,mw-24,22,menuTheme.ink);return
+     end
      if panel.help then
        menuChrome(g,mw,mh,panel.help.title,"A/B/SELECT: CLOSE",panelBorder(game,pref))
        local words={};local line="";local yy=40
@@ -10454,12 +10690,229 @@ end
 
 local cpViola=false
 -- Classic Plus: original gameplay-rule add-on for Gen1Recomp. No bundled game data.
+-- CP challenge controller: original, opt-in, non-destructive per-campaign rules.
+local function cpNuzlocke(mod)
+  local api={}
+  local key="cpNuzlockeV1"
+  local defaults={first=true,fallen=true,nickname=true,dupes=true,level=false,shiny=false,items=false,legendary=false,wipe=false,lock=false}
+  local settings={
+    {"first","FIRST ENCOUNTER","Only the first eligible wild encounter on a native map ID can be caught. Fleeing or defeating it consumes the chance."},
+    {"fallen","FAINT = MEMORIAL","Record each player faint permanently. Never delete a creature or change its HP. Known fallen members used again invalidate the run."},
+    {"nickname","NICKNAMES","Record an unnamed capture; use the existing party nickname editor to personalize it."},
+    {"dupes","DUPES CLAUSE","Owned species and their evolutionary family do not consume the first encounter; catching duplicates is blocked."},
+    {"level","LEVEL CAP","Audit the configured maximum level when a member enters battle. Does not alter XP."},
+    {"shiny","SHINY CLAUSE","Recognized shiny wild encounters are exempt from route and duplicate restrictions."},
+    {"items","NO BATTLE ITEMS","Block non-ball item use in ordinary trainer and wild battles."},
+    {"legendary","NO LEGENDARIES","Block identified legendary wild captures."},
+    {"wipe","WIPE = GAME OVER","Mark the challenge failed when an ordinary battle ends in defeat; the native save is retained."},
+    {"lock","LOCK RULES","Lock configuration after the first tracked battle. Lock lasts for this challenge; no save is erased."}
+  }
+  local legend={ARTICUNO=true,ZAPDOS=true,MOLTRES=true,MEWTWO=true,MEW=true}
+  local function new() return {mode="off",rules={},cap=15,areas={},owned={},memorial={},violations={},started=false,failed=false} end
+  local function copy(v)
+    if type(v)~="table" then return v end
+    local t={};for k,x in pairs(v) do t[k]=copy(x) end;return t
+  end
+  local function read()
+    if not mod.save or not mod.save.get then return new() end
+    local ok,s=pcall(function()return mod.save:get(key,nil)end)
+    if not ok or type(s)~="table" then return new() end
+    local d=new();for k in pairs(d) do if type(s[k])==type(d[k]) then d[k]=copy(s[k]) end end
+    return d
+  end
+  local function write(s)
+    if not mod.save or not mod.save.set then return false end
+    local ok,result=pcall(function()return mod.save:set(key,s)end)
+    return ok and result~=false
+  end
+  local function enabled(s,k) return s.mode~="off" and s.rules[k]==true end
+  local function locked(s) return s.started and s.rules.lock==true end
+  local function addViolation(s,reason)
+    s.violations[#s.violations+1]=reason
+    if #s.violations>200 then table.remove(s.violations,1) end
+  end
+  local function applyPreset(s,mode)
+    s.mode=mode
+    if mode=="classic" or mode=="hardcore" then
+      s.rules=copy(defaults)
+      if mode=="hardcore" then s.rules.level=true;s.rules.items=true;s.rules.wipe=true;s.rules.legendary=true end
+    elseif mode=="custom" and next(s.rules)==nil then s.rules=copy(defaults) end
+  end
+  local rows={
+    {key="mode",label="NUZLOCKE MODE",choices={{"OFF","off"},{"CLASSIC","classic"},{"HARDCORE","hardcore"},{"CUSTOM","custom"}},help="Choose a preset or CUSTOM. All individual rules can be changed before the challenge is locked."},
+    {key="status",label="RUN STATUS",help="READY: waits for a real battle. ACTIVE: recording. FAILED: wipe or a known fallen member was reused. LOCKED: rules cannot change."},
+    {key="area",label="CURRENT AREA",help="OPEN: first eligible encounter still available. USED: encounter consumed. CAUGHT: eligible capture recorded."},
+    {key="memorial",label="MEMORIAL",help="Number of recorded player faints. Native creatures and save data are never deleted."},
+    {key="violations",label="VIOLATIONS",help="Number of recorded rule violations. Does not rewind or modify native progress."}
+  }
+  for _,r in ipairs(settings) do rows[#rows+1]={key=r[1],label=r[2],choices={{"OFF","off"},{"ON","on"}},help=r[3]} end
+  local caps={};for n=5,100 do caps[#caps+1]={tostring(n),tostring(n)} end
+  rows[#rows+1]={key="cap",label="CAP LEVEL",choices=caps,help="Manually choose the cap for your current campaign stage (5-100)."}
+  local game, battles, fallenSession=nil,setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"})
+  local function area(g,b)
+    local origin=b and b.checkpointOrigin
+    local map=origin and origin.map or (g and g.overworld and g.overworld.map and g.overworld.map.id)
+    return type(map)=="string" and map or nil
+  end
+  local function status(s,g)
+    local a=area(g);local entry=a and s.areas[a]
+    return {mode=s.mode,started=s.started,locked=locked(s),failed=s.failed,fallen=#s.memorial,
+      violations=#s.violations,area=a,areaStatus=entry and (entry.caught and "CAUGHT" or "USED") or (a and "OPEN" or "UNKNOWN")}
+  end
+  function api.rows()return rows end
+  function api.get(k)
+    local s=read()
+    if k=="mode" then return s.mode end
+    if k=="status" then return s.failed and "FAILED" or (s.mode=="off" and "OFF" or (locked(s) and "LOCKED" or (s.started and "ACTIVE" or "READY"))) end
+    if k=="area" then return status(s,game).areaStatus end
+    if k=="memorial" then return tostring(#s.memorial) end
+    if k=="violations" then return tostring(#s.violations) end
+    if k=="cap" then return tostring(s.cap) end
+    return s.rules[k] and "on" or "off"
+  end
+  function api.set(k,v)
+    local s=read();if locked(s) then return false end
+    local valid=false;for _,r in ipairs(rows) do if r.key==k then for _,c in ipairs(r.choices or {}) do if c[2]==v then valid=true end end end end
+    if not valid then return false end
+    if k=="mode" then applyPreset(s,v)
+    elseif k=="cap" then s.cap=tonumber(v);if s.mode~="off" then s.mode="custom" end
+    else s.rules[k]=v=="on";if s.mode~="off" then s.mode="custom" end end
+    return write(s)
+  end
+  function api.status(g)return status(read(),g or game) end
+  function api.ledger()return read() end
+  function api.resetRuntime() game=nil;battles=setmetatable({},{__mode="k"});fallenSession=setmetatable({},{__mode="k"}) end
+  function api.attach(g)game=g end
+  local function ordinary(b) return type(b)=="table" and (b.kind=="trainer" or b.kind=="wild") and not b.demo and not b.safari end
+  local function mons(g)
+    local out={};local s=g and g.save
+    local function add(t)for _,m in ipairs(t or {}) do if type(m)=="table" and m.species then out[m]=true end end end
+    if s then add(s.party);add(s.box);for _,b in pairs(s.boxes or {}) do if type(b)=="table" then add(b) end end end
+    return out
+  end
+  local function markOwned(s,g)
+    for m in pairs(mons(g)) do if type(m.species)=="string" then s.owned[m.species]=true end end
+  end
+  local function related(g,a,z)
+    if a==z then return true end
+    local defs=g and g.data and g.data.pokemon
+    if type(defs)~="table" then return false end
+    local seen={[a]=true};local changed=true
+    while changed do changed=false
+      for id,def in pairs(defs) do if type(def)=="table" then for _,ev in ipairs(def.evolutions or {}) do
+        local to=ev.species
+        if type(to)=="string" and (seen[id] or seen[to]) then
+          if not seen[id] or not seen[to] then changed=true;seen[id]=true;seen[to]=true end
+        end
+      end end end
+    end
+    return seen[z]==true
+  end
+  local function duplicate(s,g,m)
+    if not m or type(m.species)~="string" then return false end
+    for id in pairs(s.owned) do if related(g,id,m.species) then return true end end
+    return false
+  end
+  local function shiny(m)
+    if not m then return false end
+    if m.shiny==true or m.isShiny==true then return true end
+    local d=m.dvs
+    return type(d)=="table" and d.defense==10 and d.speed==10 and d.special==10
+      and ({[2]=true,[3]=true,[6]=true,[7]=true,[10]=true,[11]=true,[14]=true,[15]=true})[d.attack]==true
+  end
+  local function legendary(g,m)
+    local id=m and m.species;local def=id and g and g.data and g.data.pokemon and g.data.pokemon[id]
+    return (id and legend[id]==true) or (def and def.legendary==true) or false
+  end
+  local function stable(m)
+    -- A native unique identity is required for durable enforcement. Do not
+    -- mistake same species/DVs or a party index for an individual identity.
+    local id=m and (m.uid or m.uuid or m.uniqueId)
+    if type(id)=="string" or type(id)=="number" then return tostring(id) end
+  end
+  local function isFallen(s,m)
+    if not m then return false end
+    if fallenSession[m] then return true end
+    local id=stable(m)
+    if id then for _,r in ipairs(s.memorial) do if r.uid==id then return true end end end
+    return false
+  end
+  local function auditMember(s,b)
+    local m=b and b.player and b.player.mon;if not m then return end
+    if enabled(s,"fallen") and isFallen(s,m) and (m.hp or 0)>0 then
+      s.failed=true;addViolation(s,"MEMORIAL MEMBER USED: "..tostring(m.species))
+    end
+    if enabled(s,"nickname") and (type(m.nickname)~="string" or m.nickname=="" or m.nickname==m.species) then addViolation(s,"NICKNAME REQUIRED: "..tostring(m.species)) end
+    if enabled(s,"level") and type(m.level)=="number" and m.level>s.cap then addViolation(s,"LEVEL CAP: "..tostring(m.species).." "..m.level.."/"..s.cap) end
+  end
+  function api.begin(b)
+    if not ordinary(b) or battles[b] then return end
+    local s=read();if s.mode=="off" then return end
+    local g=b.game or game;game=g;s.started=true;markOwned(s,g);auditMember(s,b)
+    local info={area=area(g,b),allowed=true};battles[b]=info
+    local m=b.kind=="wild" and b.enemy and b.enemy.mon
+    if m and info.area then
+      local exception=enabled(s,"shiny") and shiny(m)
+      if enabled(s,"legendary") and legendary(g,m) then info.allowed=false;info.reason="LEGENDARY BLOCKED"
+      elseif exception then info.exempt=true
+      elseif enabled(s,"dupes") and duplicate(s,g,m) then info.allowed=false;info.reason="DUPLICATE BLOCKED"
+      elseif enabled(s,"first") and s.areas[info.area] then info.allowed=false;info.reason="AREA ALREADY USED"
+      else
+        if enabled(s,"first") then s.areas[info.area]={species=m.species,caught=false} end
+      end
+      info.species=m.species
+    end
+    if not write(s) then battles[b]=nil end -- fail open when persistence is unavailable
+  end
+  function api.item(b,id,target)
+    local s=read();if s.mode=="off" then return true end
+    if id=="REVIVE" or id=="MAX_REVIVE" then
+      if enabled(s,"fallen") and type(target)=="table" and isFallen(s,target.mon or target) then return false,"MEMORIAL: REVIVE BLOCKED" end
+    end
+    if not ordinary(b) then return true end
+    local ball=id=="POKE_BALL" or id=="GREAT_BALL" or id=="ULTRA_BALL" or id=="MASTER_BALL" or id=="SAFARI_BALL"
+    if ball and b.kind=="wild" then local info=battles[b];if info and not info.allowed then return false,info.reason end
+    elseif enabled(s,"items") then return false,"NUZLOCKE: ITEMS BLOCKED" end
+    return true
+  end
+  function api.caught(ev)
+    local b=ev and ev.battle;local m=ev and ev.mon
+    if not m or not ordinary(b) then return end
+    local s=read();if s.mode=="off" then return end
+    local info=battles[b]
+    if info then
+      if not info.allowed then addViolation(s,info.reason..": CAPTURE") end
+      if info.allowed and not info.exempt and info.area and s.areas[info.area] then s.areas[info.area].caught=true end
+    end
+    if type(m.species)=="string" then s.owned[m.species]=true end
+    write(s)
+  end
+  function api.fainted(ev)
+    local b=ev and ev.battle;local battler=ev and ev.battler;local m=battler and battler.mon
+    if not ordinary(b) or battler~=b.player or not m then return end
+    local s=read();if not enabled(s,"fallen") or isFallen(s,m) then return end
+    s.memorial[#s.memorial+1]={species=m.species or "UNKNOWN",nickname=m.nickname or "",level=m.level or 0,uid=stable(m),area=area(b.game or game,b)}
+    if write(s) then fallenSession[m]=true end
+  end
+  function api.switched(b)
+    if not ordinary(b) or not battles[b] then return end
+    local s=read();if s.mode~="off" then auditMember(s,b);write(s) end
+  end
+  function api.finish(ev)
+    local b=ev and ev.battle;if not ordinary(b) then return end
+    local s=read()
+    if enabled(s,"wipe") and (ev.result=="loss" or ev.result=="lose" or ev.result=="defeat") then s.failed=true;addViolation(s,"TEAM WIPE");write(s) end
+    battles[b]=nil
+  end
+  return api
+end
+
 return function(mod)
   local raw=mod;local selected
   mod,selected=cpProfileAttach(raw,"battle",{preset="custom",custom_badges="half",custom_items="heal",custom_style="set",custom_stats="progressive",custom_ai="progressive",custom_rematch="on",custom_fair_pp="finite",diagnostics="off"},{dexnavBattleSettingsV1=true})
   if selected=="original" then return end
   cpViola=selected=="viola"
-  local V = "0.1.0-alpha.13-fix.6"
+  local V = "0.1.0-alpha.13-fix.7-preview.1"
   local activeGame, pending, lastHallEntry, championPending, hallBefore
   local active = setmetatable({}, {__mode="k"})
   local firstVictoryRecorded=setmetatable({}, {__mode="k"})
@@ -10510,7 +10963,8 @@ return function(mod)
     {key="catch_exp",label="XP ON CAPTURE",type="choice",default="on",choices={{"ON","on"},{"OFF","off"}}},
     {key="caught_marker",label="CAUGHT MARKER",type="choice",default="on",choices={{"ON","on"},{"OFF","off"}}},
     {key="xp_bar",label="BATTLE XP BAR",type="choice",default="on",choices={{"ON","on"},{"OFF","off"}}},
-    {key="diagnostics",label="DIAGNOSTICS",type="choice",default="on",choices={{"ON","on"},{"OFF","off"}}}
+    {key="diagnostics",label="DIAGNOSTICS",type="choice",default="on",choices={{"ON","on"},{"OFF","off"}}},
+    {key="nuz_new_game",label="NUZLOCKE (NEW GAME)",type="choice",default="off",choices={{"OFF","off"},{"CLASSIC","classic"},{"HARDCORE","hardcore"},{"CUSTOM","custom"}}}
   }
   for _,row in ipairs(rows) do if row.key:find("^custom_") then row.visible_if={key="preset",equals="custom"} end end
   local function setOption(k,v)
@@ -10525,12 +10979,13 @@ return function(mod)
     else fallback=t end
     return true
   end
-  local bridge={profile=selected,rows=function() return rows end,get=function(k)
+  local nuz=cpNuzlocke(mod)
+  local bridge={profile=selected,nuzlocke=nuz,rows=function() return rows end,get=function(k)
     for _,r in ipairs(rows) do if r.key==k then return option(k,r.default) end end
   end,set=setOption}
   local function registerBridge(g)
     if not g then return end
-    activeGame=g;g.cpEditionBridgeV1=g.cpEditionBridgeV1 or {};g.cpEditionBridgeV1.battle=bridge
+    activeGame=g;nuz.attach(g);g.cpEditionBridgeV1=g.cpEditionBridgeV1 or {};g.cpEditionBridgeV1.battle=bridge
   end
   local presets={
     classic={badges="full",items="all",style="native",stats="native",ai="native",rematch=true,pp="native"},
@@ -12208,9 +12663,14 @@ return function(mod)
   end
   register("events","game.ready",function(ev) registerBridge(ev and ev.game);installMoveBalance(ev and ev.game);installFieldPoison(ev and ev.game);log("ready") end)
   register("hooks","input.step",function(next,g,dt) registerBridge(g);installMoveBalance(g);installFieldPoison(g);ensureEggTutor(g);return next(g,dt) end)
-  register("events","save.loaded",function() active=setmetatable({}, {__mode="k"}); pending=nil; lastHallEntry=nil; championPending=nil; hallBefore=nil end)
-  register("events","save.created",function() active=setmetatable({}, {__mode="k"}); pending=nil; lastHallEntry=nil; championPending=nil; hallBefore=nil end)
+  register("events","save.loaded",function() nuz.resetRuntime();active=setmetatable({}, {__mode="k"}); pending=nil; lastHallEntry=nil; championPending=nil; hallBefore=nil end)
+  register("events","save.created",function() nuz.resetRuntime();local seed=nativeOption("nuz_new_game","off");if seed~="off" then nuz.set("mode",seed) end;active=setmetatable({}, {__mode="k"}); pending=nil; lastHallEntry=nil; championPending=nil; hallBefore=nil end)
   register("events","battle.started",begin)
+  register("events","battle.started",function(ev) nuz.begin(ev and ev.battle) end)
+  register("events","battle.fainted",nuz.fainted)
+  register("events","battle.battler_switched",function(ev) nuz.switched(ev and ev.battle) end)
+  register("events","pokemon.caught",nuz.caught)
+  register("events","battle.ended",nuz.finish)
   -- Native capture award uses the SAME awardExp path as a KO, before
   -- adding the caught Pokémon. Keep Safari/demo/link out: no combatant.
   -- The native event is emitted after storing the exact same mon in the
@@ -12339,6 +12799,8 @@ return function(mod)
     return copy
   end)
   register("hooks","item.use",function(next,g,b,id,target,list,moveIndex,picker)
+    local ok,why=nuz.item(b,itemId(id),target)
+    if not ok then notify(g,why);return nil end
     if b and id=="POKE_DOLL" and liveTrap(b,b.player) then notify(g,"YOUR POKEMON IS TRAPPED!");return end
     if not eligibleBattle(b) or permits(battleConfig(b),id,b) then return next() end
     -- Do not invoke vanilla use: no consumption, healing, or spent turn.
@@ -12399,6 +12861,7 @@ return function(mod)
   end)
   if mod.exports then
     mod.exports.apiVersion=1
+    mod.exports.nuzlocke=nuz
     mod.exports.leagueWins=function() return moduleState() end
     mod.exports.status=function() local c=config(); local b,w,q=progress(activeGame); return {preset=c.preset,badges=b,wins=w,progress=q,capabilities=copied(capabilities)} end
     mod.exports.postgameEligible=function() return moduleState()>=10 end
@@ -12424,8 +12887,8 @@ end
 return function(mod)
   local modules={
     {key="items",id="classic_plus_items_edition",version="0.2.0-alpha.7-fix.5",factory=ItemsFactory},
-    {key="exploration",id="classic_plus_cp03",version="1.1.0-alpha.10-preview-fix.2-r42-fix.6",factory=ExplorationFactory},
-    {key="battle",id="classic_plus_battle",version="0.1.0-alpha.13-fix.6",factory=BattleFactory},
+    {key="exploration",id="classic_plus_cp03",version="1.1.0-alpha.10-preview-fix.2-r42-fix.7-preview.1",factory=ExplorationFactory},
+    {key="battle",id="classic_plus_battle",version="0.1.0-alpha.13-fix.7-preview.1",factory=BattleFactory},
   }
   local master=MasterSchema()
   mod.options:define(master)
@@ -12529,7 +12992,7 @@ return function(mod)
   for _,m in ipairs(modules) do
     if enabled[m.key] then mod.exports.modules[m.key]=proxies[m.key].exports end
   end
-  mod.exports.status=function()return {version="1.0.0-beta.15-fix.6",enabled=copy(enabled),restartRequired=true} end
+  mod.exports.status=function()return {version="1.0.0-beta.15-fix.7-preview.1",enabled=copy(enabled),restartRequired=true} end
   if enabled.battle then
     local b=proxies.battle.exports
     for _,k in ipairs({"leagueWins","rematchAvailable","rematchMarkerAvailable","rematchCooldownRemaining","specialRematchStatus","postgameEligible"}) do

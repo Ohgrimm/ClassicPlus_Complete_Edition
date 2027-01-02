@@ -2,8 +2,8 @@
 return function(mod)
   local modules={
     {key="items",id="classic_plus_items_edition",version="0.2.0-alpha.7-fix.5",factory=ItemsFactory},
-    {key="exploration",id="classic_plus_cp03",version="1.1.0-alpha.10-preview-fix.2-r42-fix.6",factory=ExplorationFactory},
-    {key="battle",id="classic_plus_battle",version="0.1.0-alpha.13-fix.6",factory=BattleFactory},
+    {key="exploration",id="classic_plus_cp03",version="1.1.0-alpha.10-preview-fix.2-r42-fix.7-preview.1",factory=ExplorationFactory},
+    {key="battle",id="classic_plus_battle",version="0.1.0-alpha.13-fix.7-preview.1",factory=BattleFactory},
   }
   local master=MasterSchema()
   mod.options:define(master)
@@ -107,7 +107,7 @@ return function(mod)
   for _,m in ipairs(modules) do
     if enabled[m.key] then mod.exports.modules[m.key]=proxies[m.key].exports end
   end
-  mod.exports.status=function()return {version="1.0.0-beta.15-fix.6",enabled=copy(enabled),restartRequired=true} end
+  mod.exports.status=function()return {version="1.0.0-beta.15-fix.7-preview.1",enabled=copy(enabled),restartRequired=true} end
   if enabled.battle then
     local b=proxies.battle.exports
     for _,k in ipairs({"leagueWins","rematchAvailable","rematchMarkerAvailable","rematchCooldownRemaining","specialRematchStatus","postgameEligible"}) do
