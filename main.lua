@@ -1687,7 +1687,7 @@ local function cpGrant(g,r,flags,unique)
  return true
 end
 
-return function(mod)
+local function cpConfigureItems(mod)
  local raw=mod
  local profileName
  mod,profileName=cpProfileAttach(raw,"items",{
@@ -1695,7 +1695,7 @@ return function(mod)
   running_speed="1.5",bike_speed="1.5",surf_speed="1",
   exp_share_boost="off",dark_caves="on"
  },{dexnavItemsSettingsV1=true,cpPocketOrderV1=true,cpBagProfilesV1=true})
- if profileName=="original" then return end
+ if profileName=="original" then return mod,profileName end
  cpViola=profileName=="viola"
  if cpViola then
   CP_REWARDS=CP_VIOLA_REWARDS;cpCornerCoins=650
@@ -1737,6 +1737,13 @@ return function(mod)
  addItem("LINK_CORD","LINK CORD",cpViola and 3500 or 2500,"CP_ITEMS_LINK",linkEffect)
  addItem("BOTTLE_CAP","BOTTLE CAP",PRICE_CAP,"CP_ITEMS_CAP",function(ctx) return maxDVs(ctx,false) end)
  addItem("GOLD_BOTTLE_CAP","GOLD B.CAP",PRICE_GOLD,"CP_ITEMS_GOLD",function(ctx) return maxDVs(ctx,true) end)
+ return mod,profileName
+end
+
+return function(mod)
+ local profileName
+ mod,profileName=cpConfigureItems(mod)
+ if profileName=="original" then return end
  local game, lastRepel, pending, lastWild, lastFishing
  local rewardsOn=true
  local installed=setmetatable({},{__mode="k"})
@@ -14091,7 +14098,7 @@ end
 
 return function(mod)
   local modules={
-    {key="items",id="classic_plus_items_edition",version="0.2.0-alpha.7-fix.11.1",factory=ItemsFactory},
+    {key="items",id="classic_plus_items_edition",version="0.2.0-alpha.7-fix.11.2",factory=ItemsFactory},
     {key="exploration",id="classic_plus_cp03",version="1.1.0-alpha.10-preview-fix.2-r42-fix.11.1",factory=ExplorationFactory},
     {key="battle",id="classic_plus_battle",version="0.1.0-alpha.13-fix.7-preview.1",factory=BattleFactory},
   }
@@ -14199,7 +14206,7 @@ return function(mod)
   for _,m in ipairs(modules) do
     if enabled[m.key] then mod.exports.modules[m.key]=proxies[m.key].exports end
   end
-  mod.exports.status=function()return {version="1.0.0-beta.15-fix.11.1",enabled=copy(enabled),restartRequired=true} end
+  mod.exports.status=function()return {version="1.0.0-beta.15-fix.11.2",enabled=copy(enabled),restartRequired=true} end
   if enabled.battle then
     local b=proxies.battle.exports
     for _,k in ipairs({"leagueWins","rematchAvailable","rematchMarkerAvailable","rematchCooldownRemaining","specialRematchStatus","postgameEligible"}) do

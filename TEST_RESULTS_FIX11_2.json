@@ -1,0 +1,11 @@
+{
+  "version": "1.0.0-beta.15-fix.11.2",
+  "previous_version": "1.0.0-beta.15-fix.11.1",
+  "previous_lua51_compile": "FAIL: function has more than 60 upvalues",
+  "lua51_compile": "pass",
+  "lua51_entrypoint_upvalues": 50,
+  "lua51_registry_assertions": 660,
+  "additional_synthetic_assertions": 373,
+  "android": "pending",
+  "zip_crc": "pass"
+}

@@ -1,3 +1,9 @@
+# 1.0.0-beta.15-fix.11.2
+
+**Critical loader hotfix:** Fix 11 / 11.1 exceed the Lua 5.1 limit of 60 upvalues in the Items entrypoint, causing the entire mod to fail before save validation. Split profile setup and custom item registration into a separate closure; the entrypoint has 50 Lua 5.1 upvalues. Mod ID and custom item IDs are unchanged. No gameplay or rate changes. Use a backup save from before item removal.
+
+- Lua 5.1 compilation and 660 registry assertions passed, plus 373 additional checks. Android pending.
+
 # 1.0.0-beta.15-fix.11.1
 
 - Complete Fix 11.1 incorporates the Fix 11 field/controller and habitat features. Custom item IDs are registered before optional Items setup; disabling Items or selecting Original retains inert Link Cord/Bottle Cap/Gold Bottle Cap IDs without creating quantities. Active profiles retain normal item effects and Celadon stock. Standalone Exploration help synchronized; Items 11.1 source matches the integrated module.
