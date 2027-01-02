@@ -1,3 +1,14 @@
+# Complete 1.0.0-beta.15 — experimental / nightly
+
+Carries Beta 14; optional existing LUCKY_EGG in first 6 slots grants x1.5 XP, never double-stacks with EXP.ALL Lucky Boost. No new Lucky Egg item ID (absent in native Gen 1); existing EXP.ALL x1.5 default retained. All earlier CP features carried forward.
+
+Based on Android-reported Beta 10. Source syntax and synthetic tests are not Android validation. Back up save before swapping; install ONE Complete at a time, never with standalone modules. No GitHub publication.
+
+# Beta 10 — recovery consolidation (2026-12-31)
+Based on Rebuild 3.4, reported working on Android by the user. Runtime code unchanged except exported Complete version. All module versions, IDs, settings, save migration, prices and shops preserved. Poké Doll remains a normal consumable priced 100; no mother gift or Key Item conversion. Beta 9 NPC placement adjustment is deliberately not imported, to preserve the approved runtime. No new mechanics. Comparison against Beta 9 found only the discarded Doll changes, NPC placement adjustment, metadata and whitespace. Lua 5.4 syntax and archive integrity checked; no native engine execution or individual feature validation in this release. Keep the approved 3.4 archive and save backup.
+
+Rebuild 2: Exploration factory from Complete Beta 9 (R41). Items and Battle factories byte-identical to approved Rebuild 1. Coordinator only changes version metadata. Lua 5.4 syntax and ZIP integrity checked; runtime and Android not tested. Keep previous save backup. New Items-dependent features may not work yet.
+
 # Changelog
 
 ## Beta 1 — license/documentation revision 1 (2026-12-31)
@@ -14,3 +25,11 @@
 - Includes modular build script, sources, tests and Portuguese/English instructions.
 - R38 includes transport-dependent trails, Safari passes, and Battle's special rematches.
 - R39 secret refuge deferred. Android real-game verification pending.
+
+## Rebuild 3.1
+- Restore EXP.ALL full share and optional x1.5 boost from Beta 9.
+- Preserve existing Items registry, shops, Battle and Exploration.
+
+Rebuild 3.2: six passive slots, ball and rod bonuses, Nugget payouts, Flute wake. Shops and custom item registrations unchanged. Registry simulation passed; Android pending.
+
+Rebuild 3.4: based on Android-approved 3.2. Adds movement speed choices, cave darkness, expanded Dig/Rope permissions. All 3.3 Poké Doll changes excluded. Lua 5.3 syntax checked; Android and native API behavior untested.

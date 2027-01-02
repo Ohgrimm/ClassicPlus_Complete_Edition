@@ -1,7 +1,7 @@
 {
   "id": "classic_plus_complete",
-  "name": "Classic Plus - Complete Edition (Beta 15-fix.2)",
-  "version": "1.0.0-beta.15-fix.2",
+  "name": "Classic Plus - Complete Edition (Fix 4)",
+  "version": "1.0.0-beta.15-fix.4",
   "api": 3,
   "entry": "main.lua",
   "options_schema": "options.lua",
