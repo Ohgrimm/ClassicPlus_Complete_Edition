@@ -1,3 +1,17 @@
+# Hotfix 6 — 1.0.0-beta.15-fix.6
+
+- Exploration: controle e atalhos em guia bilíngue, acessível antes do desbloqueio.
+- Battle: No Badge Boost (Balanced sem bônus de atributos de insígnias).
+- CP Items unchanged (Fix 5). 35/35 synthetic suites passed; Android pending.
+- [PT-BR](HOTFIX6_PT-BR.md) / [EN](HOTFIX6_EN.md)
+
+# Hotfix 5 — 1.0.0-beta.15-fix.5 (experimental)
+
+- Correções de interface, atalhos, Bag e novos passivos configuráveis nas edições correspondentes.
+- UI, contextual shortcuts, inventory fixes and configurable party support in the corresponding modules.
+- [PT-BR](HOTFIX5_PT-BR.md) / [EN](HOTFIX5_EN.md)
+- 35/35 synthetic suites passed; Android pending.
+
 # Complete 1.0.0-beta.15 — experimental / nightly
 
 Carries Beta 14; optional existing LUCKY_EGG in first 6 slots grants x1.5 XP, never double-stacks with EXP.ALL Lucky Boost. No new Lucky Egg item ID (absent in native Gen 1); existing EXP.ALL x1.5 default retained. All earlier CP features carried forward.
