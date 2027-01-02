@@ -1,0 +1,10 @@
+{
+  "version": "1.0.0-beta.15-fix.12-preview.1",
+  "status": "test preview, Android/controller not yet tested",
+  "lua_5_1_compile": "passed",
+  "shortcut_zoom_moveset_assertions": 458,
+  "field_fishing_radar_assertions": 49,
+  "lua_5_1_registry_assertions": 660,
+  "habitat_passive_assertions": 83,
+  "total_synthetic_assertions": 1250
+}

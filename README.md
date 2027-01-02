@@ -1,12 +1,15 @@
 # Classic Plus — Complete Edition
 
-**Latest main build: v1.0.0-beta.15-fix.11.2**
+**Latest preview build: v1.0.0-beta.15-fix.12-preview.1**
+
+**Previous tested build: v1.0.0-beta.15-fix.11.2**
 
 All three Classic Plus modules in one configurable package. Items and Pokémon can influence gameplay in configurable ways.
 
 ## Download
 
-- [Installable ZIP — v1.0.0-beta.15-fix.11.2](dist/ClassicPlus_Complete_Edition_v1.0.0-beta.15-fix.11.2.zip)
+- [Fix 12 Preview 1 — installable ZIP](dist/ClassicPlus_Complete_Edition_v1.0.0-beta.15-fix.12-preview.1.zip)
+- [Previous ZIP — v1.0.0-beta.15-fix.11.2](dist/ClassicPlus_Complete_Edition_v1.0.0-beta.15-fix.11.2.zip)
 - [SHA-256 checksum](dist/SHA256SUMS.txt)
 - [All releases](https://github.com/Ohgrimm/ClassicPlus_Complete_Edition/releases)
 
@@ -14,12 +17,18 @@ All three Classic Plus modules in one configurable package. Items and Pokémon c
 
 **Do not install Fix 11 or 11.1: a Lua 5.1 loader incompatibility can cause save-item removal. Use Fix 11.2 or restore a known-good backup.**
 
+**Fix 12 Preview 1:** configurable single-button map style toggle, tile-view zoom in/out, and independent X/Y, L1/R1 and L3/R3 shortcuts with or without SELECT. Automated tests passed; Android and physical-controller validation are pending. The previous release remains available.
+
 ## Profiles
 
 Original, Ohgrimm (default), and Viola (alternative balance). Select in the mod manager and restart the game fully. Profile changes do not rewind campaign progress. Optional save conversion is irreversible: see technical notes first.
 
 <details>
 <summary>Detailed changes and technical notes (spoilers)</summary>
+
+- [Fix 12 Preview 1 — English](FIX12_EN.md)
+- [Fix 12 Preview 1 — Português do Brasil](FIX12_PT-BR.md)
+- [Fix 12 test report](TEST_RESULTS_FIX12.json)
 
 - [Fix 11.2 — English](FIX11_2_EN.md)
 - [Fix 11.2 — Português do Brasil](FIX11_2_PT-BR.md)
